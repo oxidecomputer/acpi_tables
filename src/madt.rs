@@ -28,6 +28,8 @@ enum MadtStructureType {
     IoApic = 0x1,
     InterruptSourceOverride = 0x2,
     ProcessorLocalApicNmi = 0x4,
+    ProcessorLocalx2Apic = 0x9,
+    ProcessorLocalx2ApicNmi = 0xa,
     GicCpuInterface = 0xb,
     GicDistributor = 0xc,
     GicMsiFrame = 0xd,
@@ -335,6 +337,67 @@ impl ProcessorLocalApicNmi {
 
 assert_same_size!(ProcessorLocalApicNmi, [u8; 6]);
 aml_as_bytes!(ProcessorLocalApicNmi);
+
+/// Processor-Local x2APIC
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, IntoBytes, Immutable)]
+pub struct ProcessorLocalx2Apic {
+    r#type: u8,
+    length: u8,
+    _reserved: U16,
+    x2apic_id: U32,
+    flags: U32,
+    processor_uid: U32,
+}
+
+impl ProcessorLocalx2Apic {
+    pub fn new(uid: u32, x2apic_id: u32, enabled: EnabledStatus) -> Self {
+        Self {
+            r#type: MadtStructureType::ProcessorLocalx2Apic as u8,
+            length: 16,
+            _reserved: 0.into(),
+            x2apic_id: x2apic_id.into(),
+            processor_uid: uid.into(),
+            flags: (enabled as u32).into(),
+        }
+    }
+}
+
+aml_as_bytes!(ProcessorLocalx2Apic);
+
+/// Processor-Local x2APIC NMI
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, IntoBytes, Immutable)]
+pub struct ProcessorLocalx2ApicNmi {
+    r#type: u8,
+    length: u8,
+    flags: U16,
+    acpi_processor_uid: U32,
+    local_x2apic_lint_num: u8,
+    _reserved: [u8; 3],
+}
+
+impl ProcessorLocalx2ApicNmi {
+    pub fn new(acpi_processor_uid: u32, local_x2apic_lint_num: u8) -> Self {
+        Self {
+            r#type: MadtStructureType::ProcessorLocalx2ApicNmi as u8,
+            length: Self::len() as u8,
+            flags: 0.into(),
+            acpi_processor_uid: acpi_processor_uid.into(),
+            local_x2apic_lint_num,
+            _reserved: [0; 3],
+        }
+    }
+
+    pub fn len() -> usize {
+        core::mem::size_of::<Self>()
+    }
+
+    mps_inti_flags!();
+}
+
+assert_same_size!(ProcessorLocalx2ApicNmi, [u8; 12]);
+aml_as_bytes!(ProcessorLocalx2ApicNmi);
 
 /// GIC CPU Interface (GICC)
 #[repr(C, packed)]
@@ -875,6 +938,42 @@ mod tests {
         let mut madt = default_madt();
 
         let nmi = ProcessorLocalApicNmi::new(1, 2)
+            .active_low()
+            .level_triggered();
+        madt.add_structure(nmi);
+        check_checksum(&madt);
+
+        assert_eq!(
+            nmi.flags.get(),
+            (MpsIntiTriggerModeFlags::LevelTriggered as u16) << 2
+                | MpsIntiPolarityFlags::ActiveLow as u16
+        );
+    }
+
+    #[test]
+    fn test_processor_local_x2apic() {
+        let mut madt = default_madt();
+
+        for i in 0..320 {
+            madt.add_structure(ProcessorLocalx2Apic::new(
+                i,
+                i + 32,
+                match i % 3 {
+                    0 => EnabledStatus::Enabled,
+                    1 => EnabledStatus::Disabled,
+                    2 => EnabledStatus::DisabledOnlineCapable,
+                    _ => unreachable!(),
+                },
+            ));
+            check_checksum(&madt);
+        }
+    }
+
+    #[test]
+    fn test_x2lapic_nmi() {
+        let mut madt = default_madt();
+
+        let nmi = ProcessorLocalx2ApicNmi::new(1, 2)
             .active_low()
             .level_triggered();
         madt.add_structure(nmi);
