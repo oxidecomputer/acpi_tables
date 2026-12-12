@@ -133,10 +133,10 @@ impl Aml for FADT {
 }
 
 impl FADTBuilder {
-    pub fn new(oem_id: [u8; 6], oem_table_id: [u8; 8], oem_revision: u32) -> Self {
+    pub fn new(revision: u8, oem_id: [u8; 6], oem_table_id: [u8; 8], oem_revision: u32) -> Self {
         Self {
             signature: *b"FACP",
-            revision: 3,
+            revision,
             creator_id: crate::CREATOR_ID,
             creator_revision: crate::CREATOR_REVISION,
             length: (FADT::len() as u32).into(),
@@ -230,7 +230,7 @@ mod test {
     #[test]
     fn test_fadt() {
         let mut bytes = Vec::new();
-        let fadt = FADTBuilder::new(*b"TEST__", *b"TESTTEST", 0x4237_5689)
+        let fadt = FADTBuilder::new(3, *b"TEST__", *b"TESTTEST", 0x4237_5689)
             .acpi_enable()
             .dsdt_64(0x8000_0000_0000)
             .firmware_ctrl_64(0x8001_0000_0000)

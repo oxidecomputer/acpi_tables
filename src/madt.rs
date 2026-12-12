@@ -123,6 +123,7 @@ pub enum LocalInterruptController {
 
 impl MADT {
     pub fn new(
+        revision: u8,
         oem_id: [u8; 6],
         oem_table_id: [u8; 8],
         oem_revision: u32,
@@ -132,7 +133,7 @@ impl MADT {
             table_header: TableHeader {
                 signature: *b"APIC",
                 length: (Header::len() as u32).into(),
-                revision: 1,
+                revision,
                 checksum: 0,
                 oem_id,
                 oem_table_id,
@@ -869,6 +870,7 @@ mod tests {
     #[test]
     fn test_madt() {
         let madt = MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
@@ -881,6 +883,7 @@ mod tests {
 
     fn default_madt() -> MADT {
         MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
@@ -1022,6 +1025,7 @@ mod tests {
     #[test]
     fn test_rintc() {
         let mut madt = MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
@@ -1056,6 +1060,7 @@ mod tests {
     #[test]
     fn test_imsic() {
         let mut madt = MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
@@ -1080,6 +1085,7 @@ mod tests {
     #[test]
     fn test_aplic() {
         let mut madt = MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
@@ -1108,6 +1114,7 @@ mod tests {
     #[test]
     fn test_plic() {
         let mut madt = MADT::new(
+            1,
             *b"FOOBAR",
             *b"DECAFCOF",
             0xdead_beef,
